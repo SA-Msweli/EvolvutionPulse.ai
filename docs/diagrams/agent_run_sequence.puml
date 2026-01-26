@@ -1,0 +1,35 @@
+@startuml agent_run_sequence
+title Plan Generation — Sequence Diagram
+actor User
+participant FlutterApp as "Flutter App"
+participant API as "FastAPI Backend"
+participant AuthSvc as "AuthService"
+participant PlanSvc as "PlanService"
+participant GeminiClient as "GeminiClient"
+participant Postgres as "PostgreSQL"
+participant Opik as "Opik Client"
+
+User -> FlutterApp : Create goal
+FlutterApp -> API : POST /api/v1/goals\n{title, description, deadline}
+API -> AuthSvc : validate JWT token
+AuthSvc -> API : token valid
+API -> PlanSvc : generatePlan(goal)
+PlanSvc -> GeminiClient : generate(prompt)
+GeminiClient -> API : streaming plan steps
+API -> Postgres : store goal
+API -> Postgres : store plan
+API -> Postgres : store tasks
+API -> Opik : send trace\n(goal_id, plan_id, metrics)
+Opik -> API : trace stored
+API -> FlutterApp : 201 Created\n{goal, plan, tasks}
+FlutterApp -> User : display plan
+
+User -> FlutterApp : Mark task complete
+FlutterApp -> API : PATCH /api/v1/tasks/{id}/complete
+API -> Postgres : update task status
+API -> Postgres : update goal progress
+API -> Opik : send feedback\n(task_id, completed=true)
+API -> FlutterApp : 200 OK
+FlutterApp -> User : task marked complete
+
+@enduml

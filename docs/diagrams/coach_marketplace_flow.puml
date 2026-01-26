@@ -1,0 +1,58 @@
+@startuml coach_marketplace_flow
+title AI Coach Marketplace — Publish and Share Flow
+actor Author
+actor User
+participant API as "FastAPI Backend"
+participant AuthSvc as "AuthService"
+participant Postgres as "PostgreSQL"
+participant GeminiClient as "GeminiClient"
+participant Opik as "Opik Service"
+
+Author -> API : POST /api/v1/coaches/publish\n{template_json, metadata}
+API -> AuthSvc : validate author JWT
+AuthSvc -> API : authenticated
+API -> Postgres : store coach template
+API -> Postgres : store coach metadata\n(version, author_id, created_at)
+API -> Author : 201 Created {coach_id}
+
+User -> API : GET /api/v1/coaches
+API -> Postgres : query coach catalog
+API -> User : return coach list
+
+User -> API : POST /api/v1/coaches/{id}/test\n{scenario, goal_context}
+API -> Postgres : fetch coach template
+API -> GeminiClient : execute template\n(streaming)
+GeminiClient -> API : stream outputs
+API -> Opik : create experiment run\nsend trace
+API -> User : streaming test output
+
+User -> API : POST /api/v1/coaches/{id}/fork
+API -> AuthSvc : validate user JWT
+AuthSvc -> API : authenticated
+API -> Postgres : create forked coach\n(parent_id, user_id)
+API -> Postgres : copy template to new coach
+API -> User : 201 Created {new_coach_id}
+
+User -> API : POST /api/v1/coaches/{id}/feedback\n{rating, comment}
+API -> Postgres : store feedback
+API -> Opik : log feedback for experiment
+API -> User : 200 OK
+
+note right of Postgres
+  Coaches table stores:
+  - template_json
+  - author_id
+  - parent_id (for forks)
+  - version
+  - created_at, updated_at
+end note
+
+note right of Opik
+  Opik tracks:
+  - Coach execution traces
+  - User feedback
+  - Performance metrics
+  - A/B test results
+end note
+
+@enduml

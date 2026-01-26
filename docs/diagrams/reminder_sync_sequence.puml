@@ -1,0 +1,33 @@
+@startuml reminder_sync_sequence
+title Task Completion Sync — Cross-device Synchronization
+actor User
+participant DeviceA as "Flutter Device A"
+participant API as "FastAPI Backend"
+participant Postgres as "PostgreSQL"
+participant Redis as "Redis"
+participant FCM as "FCM/APNs"
+participant DeviceB as "Flutter Device B"
+
+User -> DeviceA : Mark task complete
+DeviceA -> API : PATCH /api/v1/tasks/{id}/complete\n{user_id, task_id}
+API -> Postgres : update task (completed=true)
+API -> Postgres : update goal progress
+API -> Redis : publish task_completed\n{task_id, goal_id}
+API -> FCM : send silent push to DeviceB
+FCM -> DeviceB : deliver notification
+DeviceB -> API : GET /api/v1/goals/{id}/progress
+API -> Postgres : fetch updated progress
+API -> DeviceB : return updated goal state
+DeviceB -> User : refresh UI with new progress
+
+note over API,Redis
+  Redis pub/sub enables real-time
+  synchronization across devices
+end note
+
+note over Postgres
+  All state changes persisted
+  to PostgreSQL for durability
+end note
+
+@enduml

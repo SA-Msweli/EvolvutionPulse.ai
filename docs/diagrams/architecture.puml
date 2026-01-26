@@ -1,0 +1,113 @@
+@startuml architecture
+title EvoPulse.ai — System Architecture
+skinparam componentStyle rectangle
+
+package "Client Layer" {
+  [Flutter Mobile App\n(iOS/Android)] as Flutter
+  [React Web\n(Prototype)] as Web
+}
+
+package "Docker Environment" {
+  package "Backend Container" {
+    package "API Layer" {
+      [FastAPI Server\n:8000] as API
+      [Auth Routes] as AuthAPI
+      [User Routes] as UserAPI
+      [Health Routes] as HealthAPI
+      [Goals/Plans/Tasks Routes] as ResourceAPI
+    }
+    
+    package "Service Layer" {
+      [AuthService] as AuthSvc
+      [UserService] as UserSvc
+      [RateLimiter] as RateLim
+      [GeminiClient] as GeminiClient
+    }
+    
+    package "Data Layer" {
+      [UserRepository] as UserRepo
+      [SessionRepository] as SessionRepo
+      [AuditLogRepository] as AuditRepo
+    }
+    
+    package "Middleware" {
+      [ErrorHandler] as ErrorMW
+      [RequestLogger] as LogMW
+      [RateLimitMW] as RateMW
+      [ResponseWrapper] as RespMW
+    }
+  }
+  
+  package "PostgreSQL Container" {
+    [users table] as UsersDB
+    [sessions table] as SessionsDB
+    [audit_logs table] as AuditDB
+    [goals table] as GoalsDB
+    [plans table] as PlansDB
+    [tasks table] as TasksDB
+  }
+  
+  package "Redis Container" {
+    [Session Cache] as SessionCache
+    [Rate Limit Store] as RateLimitStore
+    [Message Queue] as MsgQueue
+  }
+}
+
+package "External Services" {
+  [Gemini 3 API\n(Google AI Studio)] as GeminiAPI
+  [Opik Service\n(Observability)] as OpikSvc
+  [Firebase Cloud\nMessaging] as FCM
+  [Apple Push\nNotification] as APNs
+}
+
+Flutter --> API : HTTPS REST\n(JWT Auth)
+Web --> API : HTTPS REST\n(JWT Auth)
+
+API --> AuthAPI : route
+API --> UserAPI : route
+API --> HealthAPI : route
+API --> ResourceAPI : route
+
+AuthAPI --> AuthSvc : authenticate
+UserAPI --> UserSvc : manage users
+ResourceAPI --> GeminiClient : generate plans
+
+AuthSvc --> UserRepo : query/update
+UserSvc --> UserRepo : query/update
+AuthSvc --> SessionRepo : create/validate
+UserRepo --> UsersDB : SQL
+SessionRepo --> SessionsDB : SQL
+AuditRepo --> AuditDB : SQL
+
+AuthSvc --> SessionCache : store tokens
+RateLim --> RateLimitStore : track requests
+
+ErrorMW --> API : error handling
+LogMW --> API : request logging
+RateMW --> API : rate limiting
+RespMW --> API : format responses
+
+GeminiClient --> GeminiAPI : LLM calls
+GeminiClient --> OpikSvc : send traces
+
+API --> FCM : push notifications
+API --> APNs : push notifications
+
+note right of API
+  Layered Architecture:
+  - API Layer: Route handlers
+  - Service Layer: Business logic
+  - Data Layer: Repository pattern
+  - Middleware: Cross-cutting concerns
+end note
+
+note right of PostgreSQL
+  Database Schema:
+  - users (id, email, password_hash, name, email_verified, timestamps)
+  - sessions (id, user_id, token_hash, expires_at, timestamps)
+  - audit_logs (id, user_id, action, resource_type, timestamps)
+  - goals, plans, tasks (future specs)
+end note
+
+@enduml
