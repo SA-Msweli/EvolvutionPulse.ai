@@ -1,0 +1,77 @@
+@startuml Plan Generation Flow
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+actor User
+participant "Mobile App" as Mobile
+participant "API Server" as API
+participant "Opik" as Opik
+participant "Gemini" as Gemini
+database "PostgreSQL" as DB
+
+== Plan Generation Request ==
+
+User -> Mobile: Create goal and request plan
+Mobile -> API: POST /api/v1/goals/{id}/plans\nAuthorization: Bearer token
+API -> Opik: Create trace\nname: "generate_plan"\ninput: {goal_id, title, category}
+Opik --> API: Trace created
+
+== Gemini API Call ==
+
+API -> API: Build prompt from goal
+API -> Gemini: Call generateContent(prompt)
+Gemini --> API: Return plan JSON\n{tasks, duration, difficulty}
+
+== Store Plan ==
+
+API -> DB: Create plan record
+DB --> API: Plan stored
+API -> DB: Create task records
+DB --> API: Tasks stored
+
+== Record Metrics ==
+
+API -> Opik: Record output\ntasks_count, duration, difficulty
+Opik --> API: Metrics recorded
+
+== Return Response ==
+
+API --> Mobile: Return plan with tasks
+Mobile --> User: Display plan
+
+== User Feedback ==
+
+User -> Mobile: Rate plan (1-5 stars)
+Mobile -> API: POST /api/v1/plans/{id}/feedback\nrating: 4, comment: "Great plan"
+API -> Opik: Record feedback\nfeedback_score: 4, comment: "Great plan"
+Opik --> API: Feedback recorded
+API -> DB: Store feedback
+DB --> API: Feedback stored
+API --> Mobile: Feedback saved
+
+== Evaluation ==
+
+note right of Opik
+  Tracks all plan generations
+  Records user feedback
+  Enables model evaluation
+  Identifies improvements
+end note
+
+note right of Gemini
+  Generates step-by-step plans
+  Creates actionable tasks
+  Estimates duration
+  Assesses difficulty
+end note
+
+note right of DB
+  Stores plans and tasks
+  Stores user feedback
+  Enables analytics
+  Tracks history
+end note
+
+@enduml

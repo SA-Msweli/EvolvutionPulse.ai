@@ -1,0 +1,117 @@
+@startuml Notification Flow
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+participant "Backend" as backend
+participant "Firebase\nCloud Messaging" as fcm
+participant "Device" as device
+participant "Mobile App" as app
+participant "Local Storage" as storage
+
+== Task Reminder Trigger ==
+
+backend -> backend: Check task due dates
+backend -> backend: Find tasks due soon
+backend -> backend: Get user FCM tokens
+
+== Send Notification ==
+
+backend -> fcm: Send notification\n{title, body, data}
+fcm -> fcm: Route to device
+fcm -> device: Deliver notification
+
+== Device Receives ==
+
+device -> device: Notification received
+device -> app: Wake app (if needed)
+app -> app: Handle notification
+
+== Notification Display ==
+
+alt App in foreground
+  app -> app: Show in-app notification
+  app -> storage: Log notification
+else App in background
+  device -> device: Show system notification
+  app -> storage: Log notification
+end
+
+== User Interaction ==
+
+alt User taps notification
+  device -> app: Open app
+  app -> app: Navigate to task
+  app --> user: Show task details
+else User snoozes
+  device -> app: Snooze action
+  app -> backend: POST /api/v1/reminders/{id}/snooze
+  backend -> backend: Schedule new reminder
+  backend -> fcm: Send new notification later
+else User dismisses
+  device -> device: Dismiss notification
+  app -> storage: Mark as dismissed
+end
+
+== Notification Preferences ==
+
+user -> app: Open settings
+app -> app: Show notification preferences
+user -> app: Configure preferences\n(sound, vibration, quiet hours)
+app -> storage: Save preferences
+app -> backend: Sync preferences
+backend -> backend: Store preferences
+
+== Quiet Hours ==
+
+backend -> backend: Check quiet hours
+alt Within quiet hours
+  backend -> backend: Don't send notification
+  backend -> backend: Queue for later
+else Outside quiet hours
+  backend -> fcm: Send notification
+end
+
+== Notification History ==
+
+app -> storage: Query notification history
+storage --> app: Return notifications
+app --> user: Display history
+
+note right of backend
+  Triggers reminders
+  Manages scheduling
+  Respects preferences
+  Tracks delivery
+end note
+
+note right of fcm
+  Routes notifications
+  Handles delivery
+  Manages tokens
+  Provides analytics
+end note
+
+note right of device
+  Receives notifications
+  Displays system UI
+  Handles user actions
+  Manages permissions
+end note
+
+note right of app
+  Handles foreground
+  Processes actions
+  Stores history
+  Manages preferences
+end note
+
+note right of storage
+  Persists history
+  Stores preferences
+  Tracks state
+  Enables offline
+end note
+
+@enduml

@@ -1,0 +1,157 @@
+@startuml Database Schema
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+entity "users" as users {
+  *id: UUID <<PK>>
+  --
+  email: VARCHAR(255) <<UNIQUE>>
+  password_hash: VARCHAR(255)
+  name: VARCHAR(255)
+  created_at: TIMESTAMP
+  updated_at: TIMESTAMP
+  deleted_at: TIMESTAMP <<NULL>>
+}
+
+entity "goals" as goals {
+  *id: UUID <<PK>>
+  --
+  user_id: UUID <<FK>>
+  title: VARCHAR(255)
+  description: TEXT
+  category: VARCHAR(50)
+  priority: VARCHAR(20)
+  status: VARCHAR(20)
+  deadline: TIMESTAMP <<NULL>>
+  created_at: TIMESTAMP
+  updated_at: TIMESTAMP
+  deleted_at: TIMESTAMP <<NULL>>
+}
+
+entity "plans" as plans {
+  *id: UUID <<PK>>
+  --
+  goal_id: UUID <<FK>>
+  title: VARCHAR(255)
+  description: TEXT
+  tasks: JSONB
+  estimated_duration_days: INTEGER
+  difficulty_level: VARCHAR(20)
+  status: VARCHAR(20)
+  opik_trace_id: VARCHAR(255) <<NULL>>
+  created_at: TIMESTAMP
+  updated_at: TIMESTAMP
+  deleted_at: TIMESTAMP <<NULL>>
+}
+
+entity "tasks" as tasks {
+  *id: UUID <<PK>>
+  --
+  plan_id: UUID <<FK>>
+  title: VARCHAR(255)
+  description: TEXT
+  status: VARCHAR(20)
+  priority: VARCHAR(20)
+  due_date: TIMESTAMP <<NULL>>
+  created_at: TIMESTAMP
+  updated_at: TIMESTAMP
+  deleted_at: TIMESTAMP <<NULL>>
+}
+
+entity "plan_feedback" as feedback {
+  *id: UUID <<PK>>
+  --
+  plan_id: UUID <<FK>>
+  user_id: UUID <<FK>>
+  rating: INTEGER
+  comment: TEXT <<NULL>>
+  created_at: TIMESTAMP
+  updated_at: TIMESTAMP
+}
+
+entity "experiments" as experiments {
+  *id: UUID <<PK>>
+  --
+  user_id: UUID <<FK>>
+  name: VARCHAR(255)
+  description: TEXT
+  opik_experiment_id: VARCHAR(255)
+  status: VARCHAR(20)
+  created_at: TIMESTAMP
+  updated_at: TIMESTAMP
+}
+
+entity "calendar_sync" as calendar {
+  *id: UUID <<PK>>
+  --
+  user_id: UUID <<FK>>
+  provider: VARCHAR(50)
+  access_token: TEXT
+  refresh_token: TEXT <<NULL>>
+  is_active: BOOLEAN
+  last_sync: TIMESTAMP <<NULL>>
+  created_at: TIMESTAMP
+  updated_at: TIMESTAMP
+}
+
+' Relationships
+users ||--o{ goals : "creates"
+users ||--o{ feedback : "provides"
+users ||--o{ experiments : "runs"
+users ||--o{ calendar : "configures"
+
+goals ||--o{ plans : "has"
+plans ||--o{ tasks : "contains"
+plans ||--o{ feedback : "receives"
+
+note right of users
+  Core user accounts
+  Passwords hashed with bcrypt
+  Soft deletes enabled
+end note
+
+note right of goals
+  User objectives
+  Categories: learning, health, career, personal
+  Priorities: high, medium, low
+  Statuses: active, completed, archived
+end note
+
+note right of plans
+  AI-generated plans
+  Tasks stored as JSONB
+  Linked to Opik traces
+  Versioning via timestamps
+end note
+
+note right of tasks
+  Individual action items
+  Part of plans
+  Trackable completion
+  Reminders supported
+end note
+
+note right of feedback
+  User ratings of plans
+   1-5 star ratings
+  Optional comments
+  Enables model evaluation
+end note
+
+note right of experiments
+  Opik experiment tracking
+  Linked to Opik platform
+  Enables A/B testing
+  Tracks model performance
+end note
+
+note right of calendar
+  Calendar provider integrations
+  iOS, Android, Microsoft
+  OAuth tokens stored
+  Sync status tracked
+end note
+
+@enduml

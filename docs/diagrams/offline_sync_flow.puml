@@ -1,0 +1,89 @@
+@startuml Offline Sync Flow
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+actor User
+participant "Mobile App" as Mobile
+participant "Local Storage" as Local
+participant "Sync Queue" as Queue
+participant "Network" as Network
+participant "API Server" as API
+database "PostgreSQL" as DB
+
+== User Creates Goal (Offline) ==
+
+User -> Mobile: Create goal
+Mobile -> Mobile: Check network
+Mobile -> Local: Save goal locally
+Local --> Mobile: Goal saved
+Mobile -> Queue: Queue create operation
+Queue --> Mobile: Operation queued
+Mobile --> User: Goal created (offline)
+
+== Network Becomes Available ==
+
+Network --> Mobile: Network available
+Mobile -> Mobile: Detect connectivity
+Mobile -> Queue: Get queued operations
+Queue --> Mobile: Return operations
+
+== Sync Operations ==
+
+loop For each queued operation
+  Mobile -> API: Send operation\n(create/update/delete)
+  API -> DB: Process operation
+  DB --> API: Operation completed
+  API --> Mobile: Success
+  Mobile -> Queue: Remove from queue
+  Queue --> Mobile: Operation removed
+end
+
+== Conflict Resolution ==
+
+alt Server has newer version
+  Mobile -> API: Send update
+  API -> DB: Check timestamp
+  DB --> API: Server version newer
+  API --> Mobile: Conflict - server wins
+  Mobile -> Local: Update local cache
+  Local --> Mobile: Cache updated
+else Local version newer
+  Mobile -> API: Send update
+  API -> DB: Check timestamp
+  DB --> API: Local version newer
+  API --> Mobile: Update accepted
+  Mobile -> Local: Update local cache
+  Local --> Mobile: Cache updated
+end
+
+== Sync Complete ==
+
+Mobile -> Mobile: All operations synced
+Mobile --> User: Sync complete
+
+== Offline Indicator ==
+
+note right of Mobile
+  Shows "Offline" badge
+  Displays queued count
+  Shows sync status
+  Indicates conflicts
+end note
+
+note right of Queue
+  Persists to SQLite
+  Survives app restart
+  Ordered by timestamp
+  Tracks retry count
+end note
+
+note right of API
+  Validates operations
+  Checks permissions
+  Handles conflicts
+  Returns status
+end note
+
+@enduml

@@ -1,0 +1,115 @@
+@startuml API Request Flow
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+participant "Mobile Client" as client
+participant "API Gateway" as gateway
+participant "Middleware" as middleware
+participant "Route Handler" as handler
+participant "Service Layer" as service
+participant "Repository" as repo
+database "PostgreSQL" as db
+participant "Cache" as cache
+
+== Request Processing ==
+
+client -> gateway: HTTP Request\n+ Headers\n+ Body
+gateway -> middleware: Pass request
+middleware -> middleware: CORS Check
+middleware -> middleware: Rate Limiting
+middleware -> middleware: JWT Validation
+middleware -> handler: Authenticated request
+
+== Business Logic ==
+
+handler -> service: Call service method
+service -> cache: Check cache
+alt Cache Hit
+  cache --> service: Return cached data
+else Cache Miss
+  service -> repo: Query data
+  repo -> db: Execute query
+  db --> repo: Return results
+  repo --> service: Return data
+  service -> cache: Store in cache
+  cache --> service: Cached
+end
+
+== Response Formatting ==
+
+service --> handler: Return data
+handler -> handler: Format response
+handler -> handler: Add metadata\n(request_id, timestamp)
+handler -> gateway: HTTP Response\n+ Status Code\n+ Headers\n+ Body
+
+== Response to Client ==
+
+gateway --> client: HTTP Response\n{success, data, error, metadata}
+
+== Error Handling ==
+
+alt Validation Error
+  handler -> handler: Catch error
+  handler -> handler: Format error response
+  handler --> gateway: 400 Bad Request
+  gateway --> client: Error response
+else Authentication Error
+  middleware -> middleware: Invalid token
+  middleware --> gateway: 401 Unauthorized
+  gateway --> client: Error response
+else Rate Limited
+  middleware -> middleware: Limit exceeded
+  middleware --> gateway: 429 Too Many Requests
+  gateway --> client: Error response
+else Server Error
+  service -> service: Unexpected error
+  service --> handler: Exception
+  handler --> gateway: 500 Internal Error
+  gateway --> client: Error response
+end
+
+note right of gateway
+  Request routing
+  Load balancing
+  SSL/TLS termination
+  Request logging
+end note
+
+note right of middleware
+  CORS validation
+  Rate limiting
+  JWT verification
+  Request ID generation
+end note
+
+note right of handler
+  Route logic
+  Parameter validation
+  Response formatting
+  Error handling
+end note
+
+note right of service
+  Business logic
+  Data transformation
+  Cache management
+  External API calls
+end note
+
+note right of repo
+  Database queries
+  Query optimization
+  Connection pooling
+  Transaction management
+end note
+
+note right of cache
+  Redis caching
+  TTL management
+  Cache invalidation
+  Performance optimization
+end note
+
+@enduml

@@ -1,0 +1,131 @@
+@startuml Deployment Architecture
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+package "Development" {
+  [Local Machine] as local
+  [Docker Compose] as docker
+  [PostgreSQL Dev] as pg_dev
+  [Redis Dev] as redis_dev
+}
+
+package "Staging" {
+  [Staging Server] as staging
+  [PostgreSQL Staging] as pg_staging
+  [Redis Staging] as redis_staging
+}
+
+package "Production" {
+  package "Vercel" {
+    [FastAPI Serverless] as vercel
+    [Environment Variables] as env_prod
+  }
+  
+  package "Cloud Database" {
+    [PostgreSQL Managed] as pg_prod
+    [Redis Managed] as redis_prod
+  }
+  
+  package "External Services" {
+    [Gemini API] as gemini
+    [Opik Platform] as opik
+    [Firebase] as firebase
+  }
+}
+
+package "Mobile Deployment" {
+  package "iOS" {
+    [App Store] as app_store
+    [TestFlight] as testflight
+  }
+  
+  package "Android" {
+    [Play Store] as play_store
+    [Play Internal] as play_internal
+  }
+  
+  package "Expo" {
+    [EAS Build] as eas_build
+    [EAS Submit] as eas_submit
+    [OTA Updates] as ota
+  }
+}
+
+' Development flow
+local --> docker
+docker --> pg_dev
+docker --> redis_dev
+
+' Staging flow
+local --> staging
+staging --> pg_staging
+staging --> redis_staging
+
+' Production flow
+staging --> vercel
+vercel --> env_prod
+vercel --> pg_prod
+vercel --> redis_prod
+vercel --> gemini
+vercel --> opik
+vercel --> firebase
+
+' Mobile flow
+local --> eas_build
+eas_build --> testflight
+eas_build --> play_internal
+testflight --> app_store
+play_internal --> play_store
+app_store --> ota
+play_store --> ota
+
+note right of local
+  Development environment
+  Docker Compose
+  Local testing
+end note
+
+note right of staging
+  Pre-production testing
+  Mirrors production
+  User acceptance testing
+end note
+
+note right of vercel
+  Serverless functions
+  Auto-scaling
+  Global CDN
+  Automatic deployments
+end note
+
+note right of pg_prod
+  Managed PostgreSQL
+  Automated backups
+  High availability
+  Read replicas
+end note
+
+note right of eas_build
+  Expo build service
+  iOS and Android
+  Automated signing
+  Build caching
+end note
+
+note right of app_store
+  iOS distribution
+  App Store review
+  Automatic updates
+  User ratings
+end note
+
+note right of play_store
+  Android distribution
+  Play Store review
+  Automatic updates
+  User ratings
+end note
+
+@enduml

@@ -1,0 +1,122 @@
+@startuml Mobile State Flow
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+participant "UI Widget" as ui
+participant "Consumer" as consumer
+participant "Provider" as provider
+participant "Service" as service
+participant "API Client" as api
+participant "Local Storage" as storage
+
+== Initial State ==
+
+ui -> consumer: Build widget
+consumer -> provider: Read state
+provider --> consumer: Return state
+consumer --> ui: Render UI
+
+== User Interaction ==
+
+ui -> ui: User action\n(tap, input, etc.)
+ui -> provider: Call provider method
+
+== State Update ==
+
+provider -> provider: Set loading = true
+provider -> provider: notifyListeners()
+consumer -> provider: Listen for changes
+consumer --> ui: Rebuild widget
+ui --> ui: Show loading indicator
+
+== Async Operation ==
+
+provider -> service: Call service method
+service -> api: Make API request
+api --> service: Return response
+service --> provider: Return data
+
+== Update Local State ==
+
+provider -> provider: Update state\n_items = response
+provider -> storage: Save to local storage
+storage --> provider: Saved
+provider -> provider: Set loading = false
+provider -> provider: notifyListeners()
+
+== UI Rebuild ==
+
+consumer -> provider: Listen for changes
+consumer --> ui: Rebuild widget
+ui --> ui: Display data
+
+== Error Handling ==
+
+alt Success
+  provider -> provider: _error = null
+else Error
+  provider -> provider: _error = error message
+  provider -> provider: notifyListeners()
+  consumer -> provider: Listen for changes
+  consumer --> ui: Rebuild widget
+  ui --> ui: Show error message
+end
+
+== Offline Operation ==
+
+alt Online
+  provider -> api: Send to API
+  api --> provider: Success
+else Offline
+  provider -> storage: Queue operation
+  storage --> provider: Queued
+  provider -> provider: Update local state
+  provider -> provider: notifyListeners()
+  ui --> ui: Show offline indicator
+end
+
+note right of ui
+  Displays state
+  Handles user input
+  Shows loading/error
+  Rebuilds on changes
+end note
+
+note right of consumer
+  Listens to provider
+  Rebuilds on changes
+  Passes state to UI
+  Optimizes rebuilds
+end note
+
+note right of provider
+  Manages state
+  Handles async ops
+  Notifies listeners
+  Manages loading/error
+end note
+
+note right of service
+  Business logic
+  Data transformation
+  Error handling
+  Offline support
+end note
+
+note right of api
+  HTTP requests
+  JWT authentication
+  Error handling
+  Retry logic
+end note
+
+note right of storage
+  Local persistence
+  Offline queue
+  Cache management
+  Data synchronization
+end note
+
+@enduml

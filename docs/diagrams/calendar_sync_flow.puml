@@ -1,0 +1,132 @@
+@startuml Calendar Sync Flow
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+participant "Mobile App" as app
+participant "Backend" as backend
+participant "Calendar Provider" as provider
+participant "Device Calendar" as device_cal
+participant "Local Storage" as storage
+
+== Enable Calendar Sync ==
+
+user -> app: Enable calendar sync
+app -> app: Request calendar permissions
+device_cal -> app: Grant permissions
+app -> backend: POST /api/v1/calendar/sync/{type}\n{provider: "ios"}
+backend -> backend: Store sync config
+backend -> storage: Save sync status
+backend --> app: Sync enabled
+
+== Initial Sync ==
+
+app -> backend: GET /api/v1/calendar/sync/status
+backend --> app: Return sync status
+app -> app: Get all tasks
+app -> provider: Authenticate\n(OAuth for Microsoft)
+provider --> app: Access token
+app -> provider: Query calendar events
+provider --> app: Return events
+
+== Create Event ==
+
+app -> app: Task created/updated
+app -> provider: Create calendar event\n{title, date, time}
+provider -> device_cal: Add event
+device_cal --> provider: Event created
+provider --> app: Event ID
+app -> backend: POST /api/v1/tasks/{id}/calendar\n{event_id, provider}
+backend -> storage: Store mapping
+backend --> app: Mapping saved
+
+== Bi-directional Sync ==
+
+alt Task updated in app
+  app -> app: Task modified
+  app -> provider: Update calendar event
+  provider -> device_cal: Update event
+  device_cal --> provider: Updated
+  provider --> app: Success
+else Event updated in calendar
+  device_cal -> device_cal: Event modified
+  device_cal -> app: Notify app
+  app -> backend: Sync calendar changes
+  backend -> backend: Update task
+  backend -> storage: Save changes
+  backend --> app: Task updated
+end
+
+== Conflict Resolution ==
+
+alt Timestamps differ
+  app -> app: Compare timestamps
+  alt Calendar newer
+    app -> app: Update task from calendar
+  else Task newer
+    app -> provider: Update calendar event
+  end
+else Both modified
+  app -> app: Show conflict dialog
+  user -> app: Choose version
+  app -> app: Apply chosen version
+end
+
+== Disable Sync ==
+
+user -> app: Disable calendar sync
+app -> backend: DELETE /api/v1/calendar/sync/{type}
+backend -> backend: Remove sync config
+backend -> provider: Revoke access token
+provider --> backend: Token revoked
+backend --> app: Sync disabled
+app -> storage: Clear sync data
+
+== Manual Sync ==
+
+user -> app: Tap "Sync Now"
+app -> backend: POST /api/v1/calendar/sync/manual
+backend -> backend: Sync all tasks
+backend -> provider: Query calendar
+provider --> backend: Return events
+backend -> backend: Reconcile changes
+backend --> app: Sync complete
+app -> app: Refresh UI
+
+note right of app
+  Manages sync UI
+  Handles permissions
+  Stores local state
+  Detects conflicts
+end note
+
+note right of backend
+  Stores sync config
+  Manages OAuth tokens
+  Tracks mappings
+  Handles reconciliation
+end note
+
+note right of provider
+  iOS: EventKit
+  Android: Calendar Provider
+  Microsoft: Graph API
+  Handles authentication
+end note
+
+note right of device_cal
+  Native calendar
+  Stores events
+  Notifies changes
+  Manages permissions
+end note
+
+note right of storage
+  Persists mappings
+  Stores sync status
+  Caches events
+  Enables offline
+end note
+
+@enduml

@@ -1,0 +1,84 @@
+@startuml Authentication Flow
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+actor User
+participant "Mobile App" as Mobile
+participant "API Server" as API
+database "PostgreSQL" as DB
+participant "Redis" as Cache
+
+== Registration ==
+
+User -> Mobile: Enter email, password, name
+Mobile -> API: POST /api/v1/auth/register
+API -> DB: Check if email exists
+DB --> API: Email not found
+API -> DB: Create user with hashed password
+DB --> API: User created
+API -> Cache: Store session
+Cache --> API: Session stored
+API --> Mobile: Return access_token, refresh_token
+Mobile --> User: Registration successful
+
+== Login ==
+
+User -> Mobile: Enter email, password
+Mobile -> API: POST /api/v1/auth/login
+API -> DB: Find user by email
+DB --> API: User found
+API -> API: Verify password hash
+API -> Cache: Store session
+Cache --> API: Session stored
+API --> Mobile: Return access_token, refresh_token
+Mobile --> User: Login successful
+
+== Access Protected Resource ==
+
+User -> Mobile: Request goals
+Mobile -> API: GET /api/v1/goals\nAuthorization: Bearer access_token
+API -> API: Validate JWT token
+API -> DB: Query goals for user
+DB --> API: Goals returned
+API --> Mobile: Return goals
+Mobile --> User: Display goals
+
+== Token Refresh ==
+
+Mobile -> API: POST /api/v1/auth/refresh\nRefresh-Token: refresh_token
+API -> Cache: Validate refresh token
+Cache --> API: Token valid
+API -> API: Generate new access_token
+API --> Mobile: Return new access_token
+Mobile --> User: Token refreshed
+
+== Logout ==
+
+User -> Mobile: Click logout
+Mobile -> API: POST /api/v1/auth/logout\nAuthorization: Bearer access_token
+API -> Cache: Remove session
+Cache --> API: Session removed
+API --> Mobile: Logout successful
+Mobile --> User: Logged out
+
+note right of Mobile
+  Stores tokens securely
+  Includes token in all requests
+  Handles token refresh
+end note
+
+note right of API
+  Validates JWT signature
+  Checks token expiration
+  Verifies user permissions
+end note
+
+note right of Cache
+  Stores active sessions
+  Tracks refresh tokens
+  Enables fast validation
+end note
+
+@enduml

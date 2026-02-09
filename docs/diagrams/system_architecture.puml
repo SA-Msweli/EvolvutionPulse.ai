@@ -1,0 +1,131 @@
+@startuml System Architecture
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+package "Mobile App (Flutter)" {
+  [Dashboard Screen]
+  [Goals Screen]
+  [Plans Screen]
+  [Tasks Screen]
+  [Profile Screen]
+  
+  package "State Management" {
+    [AuthProvider]
+    [GoalProvider]
+    [PlanProvider]
+    [TaskProvider]
+    [ThemeProvider]
+  }
+  
+  package "Services" {
+    [API Client]
+    [Local Storage (SQLite)]
+    [Notification Service]
+  }
+}
+
+package "Backend (FastAPI)" {
+  package "API Routes" {
+    [Auth Endpoints]
+    [Goals Endpoints]
+    [Plans Endpoints]
+    [Tasks Endpoints]
+    [Progress Endpoints]
+  }
+  
+  package "Business Logic" {
+    [Auth Service]
+    [Goal Service]
+    [Plan Service]
+    [Task Service]
+  }
+  
+  package "Data Access" {
+    [Goal Repository]
+    [Plan Repository]
+    [Task Repository]
+    [User Repository]
+  }
+  
+  package "AI Integration" {
+    [Gemini Client]
+    [Opik Client]
+  }
+}
+
+package "External Services" {
+  [PostgreSQL Database]
+  [Redis Cache]
+  [Gemini API]
+  [Opik Platform]
+  [Firebase Cloud Messaging]
+}
+
+' Mobile connections
+[Dashboard Screen] --> [AuthProvider]
+[Goals Screen] --> [GoalProvider]
+[Plans Screen] --> [PlanProvider]
+[Tasks Screen] --> [TaskProvider]
+[Profile Screen] --> [AuthProvider]
+
+[AuthProvider] --> [API Client]
+[GoalProvider] --> [API Client]
+[PlanProvider] --> [API Client]
+[TaskProvider] --> [API Client]
+
+[API Client] --> [Auth Endpoints]
+[API Client] --> [Goals Endpoints]
+[API Client] --> [Plans Endpoints]
+[API Client] --> [Tasks Endpoints]
+
+[Local Storage (SQLite)] --> [GoalProvider]
+[Local Storage (SQLite)] --> [TaskProvider]
+
+[Notification Service] --> [Firebase Cloud Messaging]
+
+' Backend connections
+[Auth Endpoints] --> [Auth Service]
+[Goals Endpoints] --> [Goal Service]
+[Plans Endpoints] --> [Plan Service]
+[Tasks Endpoints] --> [Task Service]
+
+[Auth Service] --> [User Repository]
+[Goal Service] --> [Goal Repository]
+[Plan Service] --> [Plan Repository]
+[Task Service] --> [Task Repository]
+
+[Goal Repository] --> [PostgreSQL Database]
+[Plan Repository] --> [PostgreSQL Database]
+[Task Repository] --> [PostgreSQL Database]
+[User Repository] --> [PostgreSQL Database]
+
+[Plan Service] --> [Gemini Client]
+[Gemini Client] --> [Gemini API]
+
+[Plan Service] --> [Opik Client]
+[Opik Client] --> [Opik Platform]
+
+[Auth Service] --> [Redis Cache]
+[Goal Service] --> [Redis Cache]
+
+note right of [Mobile App (Flutter)]
+  iOS & Android
+  Offline Support
+  Local Sync Queue
+end note
+
+note right of [Backend (FastAPI)]
+  REST API v1
+  JWT Authentication
+  Vercel Deployment
+end note
+
+note right of [PostgreSQL Database]
+  User Data
+  Goals, Plans, Tasks
+  Soft Deletes
+end note
+
+@enduml

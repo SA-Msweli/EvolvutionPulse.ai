@@ -1,0 +1,162 @@
+@startuml CI/CD Pipeline
+
+skinparam linetype ortho
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName Arial
+
+participant "Developer" as dev
+participant "GitHub" as github
+participant "GitHub Actions" as actions
+participant "Build Server" as build
+participant "Test Server" as test
+participant "Staging" as staging
+participant "Production" as prod
+
+== Code Push ==
+
+dev -> github: Push code to feature branch
+github -> actions: Trigger workflow
+
+== Lint & Format ==
+
+actions -> build: Run linting
+build -> build: pylint, black, mypy
+build --> actions: Lint results
+alt Lint failed
+  actions --> dev: Notify failure
+else Lint passed
+  actions -> actions: Continue
+end
+
+== Unit Tests ==
+
+actions -> test: Run unit tests
+test -> test: pytest tests/unit/
+test --> actions: Test results
+alt Tests failed
+  actions --> dev: Notify failure
+else Tests passed
+  actions -> actions: Continue
+end
+
+== Integration Tests ==
+
+actions -> test: Run integration tests
+test -> test: Start Docker containers
+test -> test: pytest tests/integration/
+test --> actions: Test results
+alt Tests failed
+  actions --> dev: Notify failure
+else Tests passed
+  actions -> actions: Continue
+end
+
+== Code Coverage ==
+
+actions -> test: Generate coverage report
+test -> test: pytest --cov=app
+test --> actions: Coverage results
+alt Coverage < 80%
+  actions --> dev: Notify low coverage
+else Coverage >= 80%
+  actions -> actions: Continue
+end
+
+== Build ==
+
+actions -> build: Build Docker image
+build -> build: docker build
+build --> actions: Image built
+alt Build failed
+  actions --> dev: Notify failure
+else Build succeeded
+  actions -> actions: Continue
+end
+
+== Deploy to Staging ==
+
+actions -> staging: Deploy to staging
+staging -> staging: Run migrations
+staging -> staging: Start services
+staging --> actions: Deployment complete
+
+== Smoke Tests ==
+
+actions -> staging: Run smoke tests
+staging -> staging: Test health endpoints
+staging -> staging: Test critical flows
+staging --> actions: Test results
+alt Tests failed
+  actions --> dev: Notify failure
+else Tests passed
+  actions -> actions: Continue
+end
+
+== Manual Approval ==
+
+actions -> dev: Request approval
+dev -> github: Approve deployment
+github -> actions: Deployment approved
+
+== Deploy to Production ==
+
+actions -> prod: Deploy to production
+prod -> prod: Run migrations
+prod -> prod: Start services
+prod --> actions: Deployment complete
+
+== Post-Deployment ==
+
+actions -> prod: Run health checks
+prod -> prod: Verify endpoints
+prod --> actions: Health check results
+alt Health check failed
+  actions -> prod: Rollback
+  actions --> dev: Notify failure
+else Health check passed
+  actions --> dev: Deployment successful
+end
+
+note right of github
+  Repository hosting
+  Webhook triggers
+  Pull request reviews
+  Branch protection
+end note
+
+note right of actions
+  Workflow orchestration
+  Job scheduling
+  Artifact storage
+  Notification
+end note
+
+note right of build
+  Code compilation
+  Linting
+  Type checking
+  Docker builds
+end note
+
+note right of test
+  Unit tests
+  Integration tests
+  Coverage analysis
+  Smoke tests
+end note
+
+note right of staging
+  Pre-production env
+  Database migrations
+  Service startup
+  Testing ground
+end note
+
+note right of prod
+  Production env
+  Live traffic
+  Monitoring
+  Rollback capability
+end note
+
+@enduml
