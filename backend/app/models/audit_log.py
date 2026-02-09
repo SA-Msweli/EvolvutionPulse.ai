@@ -35,4 +35,3 @@ class AuditLog(BaseModel):
     def __repr__(self) -> str:
         """String representation of AuditLog"""
         return f"<AuditLog(id={self.id}, action={self.action}, user_id={self.user_id})>"
-

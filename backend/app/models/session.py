@@ -35,4 +35,3 @@ class Session(BaseModel):
     def __repr__(self) -> str:
         """String representation of Session"""
         return f"<Session(id={self.id}, user_id={self.user_id})>"
-
