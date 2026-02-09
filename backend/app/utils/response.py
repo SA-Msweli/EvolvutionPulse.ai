@@ -1,7 +1,7 @@
 """Response formatting utilities"""
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Optional, TypeVar
 
 from app.schemas.response import (
@@ -26,7 +26,7 @@ def create_metadata(request_id: str) -> ApiMetadata:
     return ApiMetadata(
         request_id=request_id,
         api_version=settings.api_version,
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(timezone.utc),
     )
 
 

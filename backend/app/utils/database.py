@@ -1,6 +1,7 @@
 """Database utilities and connection management"""
 
 from typing import AsyncGenerator
+import os
 
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -8,6 +9,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
 )
 from sqlalchemy.pool import NullPool
+from sqlalchemy import text
 
 from app.core.config import settings
 from app.utils.logger import Logger
@@ -25,19 +27,37 @@ class DatabaseManager:
     async def initialize(self) -> None:
         """Initialize database connection pool"""
         try:
-            # Convert postgresql:// to postgresql+asyncpg://
-            database_url = settings.database_url.replace(
-                "postgresql://", "postgresql+asyncpg://"
-            )
+            # Skip migrations in test environments to avoid blocking
+            # Tests will create tables via fixtures
+            is_test = os.getenv("PYTEST_CURRENT_TEST") is not None
+            
+            # Run migrations if AUTO_MIGRATE is enabled and not in test
+            if not is_test and os.getenv("AUTO_MIGRATE", "true").lower() == "true":
+                try:
+                    self._run_migrations()
+                except Exception as e:
+                    logger.warning(f"Failed to run migrations: {e}")
+                    # Don't fail startup if migrations fail - allow manual recovery
 
-            self.engine = create_async_engine(
-                database_url,
-                echo=settings.debug,
-                pool_size=settings.database_pool_size,
-                max_overflow=settings.database_max_overflow,
-                pool_recycle=settings.database_pool_recycle,
-                pool_pre_ping=True,
-            )
+            # Convert postgresql:// to postgresql+asyncpg://
+            database_url = settings.database_url.replace("postgresql://", "postgresql+asyncpg://")
+
+            # Use NullPool in test environments to avoid connection pooling issues
+            pool_class = NullPool if is_test else None
+
+            engine_kwargs = {
+                "echo": settings.debug,
+                "pool_pre_ping": True,
+            }
+
+            if pool_class:
+                engine_kwargs["poolclass"] = pool_class
+            else:
+                engine_kwargs["pool_size"] = settings.database_pool_size
+                engine_kwargs["max_overflow"] = settings.database_max_overflow
+                engine_kwargs["pool_recycle"] = settings.database_pool_recycle
+
+            self.engine = create_async_engine(database_url, **engine_kwargs)
 
             self.async_session_maker = async_sessionmaker(
                 self.engine,
@@ -49,6 +69,23 @@ class DatabaseManager:
         except Exception as e:
             logger.error("Failed to initialize database", error=e)
             raise
+
+    def _run_migrations(self) -> None:
+        """Run pending database migrations"""
+        try:
+            from app.utils.migrations import migration_runner
+
+            logger.info("Running database migrations")
+            migration_runner.upgrade("head")
+            logger.info("Database migrations completed successfully")
+        except ImportError as e:
+            logger.warning(f"Migration runner not available: {e}")
+            # Don't fail - migrations are optional
+        except Exception as e:
+            logger.error("Failed to run migrations", error=e)
+            # Don't raise - allow app to start even if migrations fail
+            # This allows for manual migration recovery
+            logger.warning("Continuing startup despite migration failure")
 
     async def close(self) -> None:
         """Close database connection pool"""
@@ -64,6 +101,8 @@ class DatabaseManager:
         async with self.async_session_maker() as session:
             try:
                 yield session
+                # Commit the transaction after the request completes
+                await session.commit()
             except Exception as e:
                 await session.rollback()
                 logger.error("Database session error", error=e)
@@ -75,13 +114,14 @@ class DatabaseManager:
         """Check database connectivity"""
         try:
             if not self.engine:
+                logger.error("Database health check failed: engine is None")
                 return False
 
             async with self.engine.begin() as conn:
-                await conn.execute("SELECT 1")
+                await conn.execute(text("SELECT 1"))
             return True
         except Exception as e:
-            logger.error("Database health check failed", error=e)
+            logger.error("Database health check failed", error=str(e), error_type=type(e).__name__)
             return False
 
 
