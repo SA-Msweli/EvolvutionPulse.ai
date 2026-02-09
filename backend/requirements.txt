@@ -1,28 +1,28 @@
 # Web Framework
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
 python-multipart==0.0.6
-starlette==0.27.0
 
 # Database
-SQLAlchemy==2.0.23
-alembic==1.12.1
+SQLAlchemy==2.0.25
+alembic==1.13.1
 psycopg2-binary==2.9.9
 asyncpg==0.29.0
 
 # Configuration
 python-dotenv==1.0.0
-pydantic==2.5.0
+pydantic==2.5.3
 pydantic-settings==2.1.0
+email-validator==2.1.0
 
 # Security
-bcrypt==4.1.1
-PyJWT==2.8.1
+bcrypt==4.1.2
+PyJWT==2.10.1
 passlib==1.7.4
 python-jose==3.3.0
 
 # HTTP Client
-httpx==0.25.2
+httpx==0.26.0
 requests==2.31.0
 
 # Caching & Queue
@@ -30,7 +30,7 @@ redis==5.0.1
 celery==5.3.4
 
 # Gemini SDK
-google-generativeai==0.3.0
+google-generativeai==0.4.1
 
 # Opik Integration
 opik==0.1.0
@@ -38,18 +38,24 @@ opik==0.1.0
 # Logging & Monitoring
 python-json-logger==2.0.7
 
+# Export Formats
+reportlab==4.0.9
+python-dateutil==2.8.2
+
+# Timezone Support
+pytz==2024.1
+
 # Testing
-pytest==7.4.3
-pytest-asyncio==0.21.1
+pytest==7.4.4
+pytest-asyncio==0.23.2
 pytest-cov==4.1.0
-hypothesis==6.88.0
-httpx==0.25.2
+hypothesis==6.92.1
 
 # Code Quality
-black==23.12.0
-flake8==6.1.0
+black==24.1.1
+flake8==7.0.0
 isort==5.13.2
-mypy==1.7.1
+mypy==1.8.0
 
 # Development
-ipython==8.18.1
+ipython==8.20.0
