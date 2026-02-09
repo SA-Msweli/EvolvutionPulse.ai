@@ -1,7 +1,30 @@
-"""User request/response schemas - To be implemented in Task 9"""
+"""User request/response schemas"""
 
-# This file will be implemented in Task 9: Implement user routes
-# It will contain Pydantic schemas for:
-# - UserProfileResponse (id, email, name, email_verified, created_at)
-# - UpdateUserRequest (name, email)
-# - UserListResponse (list of users with pagination)
+from datetime import datetime
+from typing import Optional
+from pydantic import BaseModel, Field, EmailStr
+
+
+class UserProfileResponse(BaseModel):
+    """User profile response"""
+
+    id: str = Field(..., description="User ID")
+    email: str = Field(..., description="User email")
+    name: str = Field(..., description="User full name")
+    email_verified: bool = Field(..., description="Whether email is verified")
+    created_at: datetime = Field(..., description="Account creation timestamp")
+
+
+class UpdateUserRequest(BaseModel):
+    """Update user profile request"""
+
+    name: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        max_length=255,
+        description="User full name",
+    )
+    email: Optional[EmailStr] = Field(
+        default=None,
+        description="User email address",
+    )

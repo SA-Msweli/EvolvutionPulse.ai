@@ -12,9 +12,7 @@ class ApiErrorDetail(BaseModel):
 
     code: str = Field(..., description="Error code for programmatic handling")
     message: str = Field(..., description="Human-readable error message")
-    details: Optional[dict[str, Any]] = Field(
-        default=None, description="Additional error details"
-    )
+    details: Optional[dict[str, Any]] = Field(default=None, description="Additional error details")
 
 
 class ApiMetadata(BaseModel):
