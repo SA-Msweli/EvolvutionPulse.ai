@@ -16,6 +16,21 @@ from app.models.base import Base
 from app.models.user import User
 from app.models.session import Session
 from app.models.audit_log import AuditLog
+from app.models.goal import Goal
+from app.models.plan import Plan
+from app.models.task import Task
+from app.models.reminder import Reminder
+from app.models.plan_feedback import PlanFeedback
+from app.models.plan_version import PlanVersion
+from app.models.goal_share import GoalShare
+from app.models.task_share import TaskShare
+from app.models.progress_metric import ProgressMetric
+from app.models.streak import Streak
+from app.models.milestone import Milestone
+from app.models.insight import Insight
+from app.models.recommendation import Recommendation
+from app.models.coaching_message import CoachingMessage
+from app.models.performance_analysis import PerformanceAnalysis
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -70,8 +85,10 @@ def run_migrations_online() -> None:
     # Get database URL from environment or config
     database_url = os.getenv("DATABASE_URL")
     if database_url:
-        # Convert postgresql:// to postgresql+psycopg2:// for sync operations
-        if database_url.startswith("postgresql://"):
+        # Convert postgresql+asyncpg:// to postgresql+psycopg2:// for sync operations
+        if database_url.startswith("postgresql+asyncpg://"):
+            database_url = database_url.replace("postgresql+asyncpg://", "postgresql+psycopg2://")
+        elif database_url.startswith("postgresql://"):
             database_url = database_url.replace("postgresql://", "postgresql+psycopg2://")
         configuration = {
             "sqlalchemy.url": database_url,
